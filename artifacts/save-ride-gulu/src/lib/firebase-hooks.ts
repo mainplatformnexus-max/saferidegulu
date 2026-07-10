@@ -463,13 +463,28 @@ export type BodaDocKey = "photo" | "nationalIdFront" | "nationalIdBack" | "permi
 
 const MAX_DOC_BYTES = 900 * 1024; // keep encoded images well under the RTDB per-node practical limit
 
+/** Approximate decoded byte size of a base64 data URL (base64 encodes 3 bytes as 4 chars). */
+function dataUrlByteSize(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(",");
+  const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  const padding = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - padding;
+}
+
 /**
  * Reads an image file and returns it as a compressed base64 data URL, stored
  * directly in Realtime Database. No external storage service (e.g. Firebase
  * Storage) is required — this keeps the app fully serverless on the same
  * database that's already configured.
+ *
+ * Throws if the file isn't an image or can't be compressed under the size
+ * limit, so callers never silently persist an oversized blob to RTDB.
  */
 export async function fileToDataUrl(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Only image files are supported for document uploads.");
+  }
+
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
@@ -477,7 +492,7 @@ export async function fileToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  if (!file.type.startsWith("image/") || dataUrl.length <= MAX_DOC_BYTES) {
+  if (dataUrlByteSize(dataUrl) <= MAX_DOC_BYTES) {
     return dataUrl;
   }
 
@@ -497,21 +512,22 @@ export async function fileToDataUrl(file: File): Promise<string> {
     scale = maxDim / Math.max(width, height);
   }
 
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
     const ctx = canvas.getContext("2d");
-    if (!ctx) return dataUrl;
+    if (!ctx) throw new Error("Image compression is not supported in this browser.");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const out = canvas.toDataURL("image/jpeg", quality);
-    if (out.length <= MAX_DOC_BYTES || (scale <= 0.2 && quality <= 0.4)) {
+    if (dataUrlByteSize(out) <= MAX_DOC_BYTES) {
       return out;
     }
-    quality = Math.max(0.4, quality - 0.15);
-    scale = Math.max(0.2, scale - 0.15);
+    quality = Math.max(0.35, quality - 0.12);
+    scale = Math.max(0.15, scale - 0.12);
   }
-  return dataUrl;
+
+  throw new Error("This image is too large to upload even after compression. Please use a smaller photo.");
 }
 
 export async function registerBoda(input: NewBodaInput) {

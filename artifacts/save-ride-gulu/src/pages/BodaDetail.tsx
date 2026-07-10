@@ -236,42 +236,6 @@ export default function BodaDetail() {
               </Card>
             </TabsContent>
           </Tabs>
-        </div>
-
-        {/* Documents */}
-        <Card className="border-card-border card-float">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <FileText className="w-4 h-4" /> Documents & Photos
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <DocPreview label="Rider Photo" url={boda.photoUrl} />
-            <DocPreview label="Moto / Vehicle Photo" url={boda.vehiclePhotoUrl} />
-            <DocPreview label="National ID" url={boda.nationalIdPhotoUrl} />
-            <DocPreview label="Riding Permit — Front" url={boda.permitFrontUrl} />
-            <DocPreview label="Riding Permit — Back" url={boda.permitBackUrl} />
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function DocPreview({ label, url }: { label: string; url?: string | null }) {
-  return (
-    <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{label}</p>
-      {url ? (
-        <a href={url} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-border h-32 group">
-          <img src={url} alt={label} className="w-full h-full object-cover group-hover:opacity-90 transition-opacity" />
-        </a>
-      ) : (
-        <div className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border text-muted-foreground">
-          <ImageIcon className="w-5 h-5 mb-1.5" />
-          <span className="text-xs">Not uploaded</span>
-        </div>
-      )}
     </div>
   );
 }
@@ -283,6 +247,45 @@ function InfoField({ label, value, icon, mono }: { label: string; value?: string
       <p className={`text-sm text-foreground flex items-center gap-1 ${mono ? "font-mono" : ""}`}>
         {icon}{value || "—"}
       </p>
+    </div>
+  );
+}
+
+function InfoFieldWithDocs({
+  label,
+  value,
+  icon,
+  mono,
+  docs,
+}: {
+  label: string;
+  value?: string | null;
+  icon?: React.ReactNode;
+  mono?: boolean;
+  docs: { label: string; url?: string | null }[];
+}) {
+  return (
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">{label}</p>
+      <p className={`text-sm text-foreground flex items-center gap-1 ${mono ? "font-mono" : ""}`}>
+        {icon}{value || "—"}
+      </p>
+      <div className="flex gap-2 mt-1.5">
+        {docs.map((doc) => (
+          <div key={doc.label} className="flex flex-col items-center gap-0.5">
+            {doc.url ? (
+              <a href={doc.url} target="_blank" rel="noreferrer" className="block rounded-md overflow-hidden border border-border w-14 h-10 group">
+                <img src={doc.url} alt={`${label} ${doc.label}`} className="w-full h-full object-cover group-hover:opacity-90 transition-opacity" />
+              </a>
+            ) : (
+              <div className="flex items-center justify-center w-14 h-10 rounded-md border border-dashed border-border text-muted-foreground">
+                <ImageIcon className="w-3.5 h-3.5" />
+              </div>
+            )}
+            <span className="text-[9px] text-muted-foreground">{doc.label}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

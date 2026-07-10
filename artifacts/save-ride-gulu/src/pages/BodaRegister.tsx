@@ -77,6 +77,8 @@ export default function BodaRegister() {
             ? "Location permission was denied. Allow location access for this site in your browser settings and try again."
             : err.code === err.TIMEOUT
             ? "Getting your location timed out. Check your connection/GPS and try again."
+            : err.code === err.POSITION_UNAVAILABLE
+            ? "Your device could not determine a location right now. Check GPS/network and try again."
             : "Could not determine your location.";
         toast({ title: "Location unavailable", description: reason, variant: "destructive" });
       },
