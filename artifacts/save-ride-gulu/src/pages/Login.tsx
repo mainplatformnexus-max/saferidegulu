@@ -32,9 +32,7 @@ export default function Login() {
       <div className="w-full max-w-sm relative z-10">
         {/* Brand header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl gradient-purple-pink mb-4 shadow-xl shadow-purple/40 overflow-hidden">
-            <img src="/assets/logo.png" alt="Save Ride Gulu logo" className="w-full h-full object-contain p-1" />
-          </div>
+          <img src="/assets/logo.png" alt="Save Ride Gulu logo" className="w-32 h-32 object-contain mb-4 mx-auto" />
           <h1 className="text-3xl font-extrabold text-white tracking-tight leading-none">
             Save Ride Gulu
           </h1>
