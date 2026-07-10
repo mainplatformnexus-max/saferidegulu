@@ -21,8 +21,8 @@ export function Sidebar() {
     <div className="flex flex-col w-64 bg-sidebar text-sidebar-foreground h-screen sticky top-0 border-r border-sidebar-border/60">
       <div className="p-6">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl gradient-purple-pink flex items-center justify-center shadow-lg shadow-purple/30 shrink-0">
-            <Bike className="w-4.5 h-4.5 text-white" strokeWidth={2.5} />
+          <div className="w-9 h-9 rounded-xl gradient-purple-pink flex items-center justify-center shadow-lg shadow-purple/30 shrink-0 overflow-hidden">
+            <img src="/assets/logo.png" alt="Save Ride Gulu logo" className="w-full h-full object-contain p-0.5" />
           </div>
           <div>
             <h1 className="text-base font-extrabold tracking-tight text-white leading-tight">
