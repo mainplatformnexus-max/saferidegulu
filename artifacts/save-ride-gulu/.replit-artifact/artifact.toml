@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Save Ride Gulu Admin"
+version = "1.0.0"
+id = "artifacts/save-ride-gulu"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18452
+
+[services.development]
+run = "pnpm --filter @workspace/save-ride-gulu run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/save-ride-gulu", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/save-ride-gulu/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18452"
+BASE_PATH = "/"

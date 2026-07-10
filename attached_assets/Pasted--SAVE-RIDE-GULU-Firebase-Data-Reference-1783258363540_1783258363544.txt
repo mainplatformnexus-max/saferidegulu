@@ -1,0 +1,302 @@
+=========================================================
+  SAVE RIDE GULU — Firebase Data Reference for Admin Dashboard
+=========================================================
+Firebase Project : lets-bet-ceec7
+Realtime DB URL  : https://lets-bet-ceec7-default-rtdb.firebaseio.com
+
+All data is written automatically by the Rider App.
+Your admin dashboard reads from these nodes.
+
+=========================================================
+  1. USERS  →  /users/{uid}
+=========================================================
+Written on: registration, login, logout, ride completion
+Updated on: every login (lastSeen), every completed ride (totalRides, totalSpent)
+
+{
+  uid:           "firebase_auth_uid",
+  name:          "Aciro Grace",
+  phone:         "0772123456",
+  email:         "0772123456@guluride.app",    // internal auth email
+  wallet:        0,                             // UGX balance (future top-up)
+  createdAt:     1720000000000,                 // Unix ms
+  lastSeen:      1720001000000,                 // updated on every login + logout
+  accountStatus: "active",                      // "active" | "suspended"
+  totalRides:    12,                            // incremented on ride completion
+  totalSpent:    48000,                         // UGX total, incremented on completion
+  platform:      "android",                     // "android" | "ios" | "web"
+}
+
+Read all users:
+  db.ref('users').once('value')
+
+Read one user:
+  db.ref('users/UID').once('value')
+
+Filter by lastSeen (active in last 24h):
+  db.ref('users').orderByChild('lastSeen').startAt(Date.now() - 86400000)
+
+=========================================================
+  2. ACTIVITIES  →  /activities/{uid}/{activityId}
+=========================================================
+Written on: register, login, logout, ride_requested, ride_completed, ride_cancelled, ride_rated
+Each activity is a separate push-key child.
+
+{
+  type:        "ride_completed",
+  description: "Completed ride to Pece Stadium",
+  createdAt:   1720001000000,
+
+  // Extra fields vary by type:
+  requestId:   "-NxxxxxxxXXX",     // present on all ride events
+  fareUGX:     4000,
+  durationSec: 420,
+  driverName:  "Okello David",
+  driverPlate: "UBK 745G",
+  stars:       5,                   // on ride_rated only
+  phone:       "0772123456",        // on register / login only
+}
+
+Activity types:
+  registered        – new account created
+  login             – user signed in
+  logout            – user signed out
+  ride_requested    – booking submitted
+  ride_completed    – ride finished
+  ride_cancelled    – user cancelled
+  ride_rated        – user submitted star rating
+
+Read all activities for a user (latest 50):
+  db.ref('activities/UID').orderByChild('createdAt').limitToLast(50)
+
+=========================================================
+  3. RIDE REQUESTS  →  /rideRequests/{requestId}
+=========================================================
+Written on: booking confirmation
+Updated on: every status change by admin and rider app
+
+Status flow:
+  pending
+    → boda_found  (ADMIN sets this to assign a driver)
+    → arriving    (app auto-advances after boda_found)
+    → onride      (passenger confirms pickup)
+    → ending      (app marks nearing destination)
+    → completed   (ride finished)
+  OR
+    → cancelled   (passenger cancels)
+
+{
+  // Passenger (links to /users/{passengerId})
+  passengerId:   "firebase_uid",
+  passengerName: "Aciro Grace",
+  passengerPhone:"0772123456",
+
+  // Route
+  pickupLat:     2.7746,
+  pickupLng:     32.2990,
+  pickupName:    "Gulu Main Market",
+  dropoffLat:    2.7803,
+  dropoffLng:    32.3045,
+  dropoffName:   "Pece Stadium",
+  dropoffAddr:   "Pece, Gulu",
+
+  // Financials
+  fareUGX:       4000,
+  distanceKm:    2.3,
+  etaMins:       5,
+  payment:       "cash",           // "cash" | "mobile"
+
+  // Status
+  status:        "completed",
+
+  // All timestamps (null until each event happens)
+  createdAt:     1720000000000,
+  updatedAt:     1720001200000,
+  requestedAt:   1720000000000,
+  assignedAt:    1720000120000,    // when admin set boda_found
+  pickedUpAt:    1720000480000,    // when passenger confirmed pickup
+  completedAt:   1720001200000,
+  cancelledAt:   null,
+
+  // Assigned boda (admin fills this; app reads + creates boda record)
+  bodaId:        "UBK_745G",
+  assignedDriver: {
+    name:  "Okello David",
+    phone: "0700123456",
+    plate: "UBK 745G",
+    uid:   null,                   // boda's firebase uid if they have an account
+  },
+
+  // Outcome (written on completion)
+  durationSec:      720,
+  passengerRating:  5,
+  passengerComment: null,
+}
+
+HOW TO ASSIGN A BODA (from your admin dashboard):
+  db.ref('rideRequests/REQUEST_ID').update({
+    status: "boda_found",
+    bodaId: "UBK_745G",
+    assignedDriver: { name: "Okello David", phone: "0700123456", plate: "UBK 745G" },
+    assignedAt: Date.now(),
+    updatedAt: Date.now()
+  })
+  → The Rider App listens in real-time and will automatically advance to "arriving".
+
+Read all pending requests:
+  db.ref('rideRequests').orderByChild('status').equalTo('pending')
+
+Read active requests (arriving/onride/ending):
+  db.ref('rideRequests').orderByChild('status').equalTo('onride')
+
+Read completed rides today:
+  db.ref('rideRequests').orderByChild('completedAt').startAt(startOfDay)
+
+=========================================================
+  4. TRANSACTIONS  →  /transactions/{transactionId}
+=========================================================
+Written on: every completed ride automatically
+Also mirrored under: /users/{uid}/transactions/{id}
+
+{
+  transactionId:  "-NxxxxxxxXXX",
+  type:           "ride_payment",
+  amount:         4000,
+  currency:       "UGX",
+  payment:        "cash",          // "cash" | "mobile"
+  status:         "completed",
+
+  // Passenger
+  passengerId:    "firebase_uid",
+  passengerName:  "Aciro Grace",
+  passengerPhone: "0772123456",
+
+  // Driver
+  driverName:     "Okello David",
+  driverPlate:    "UBK 745G",
+  driverPhone:    "0700123456",
+  bodaId:         "UBK_745G",
+
+  // Ride
+  requestId:      "-NxxxxxxxXXX",
+  pickupName:     "Gulu Main Market",
+  dropoffName:    "Pece Stadium",
+  distanceKm:     2.3,
+  durationSec:    720,
+
+  createdAt:      1720001200000,
+}
+
+Read all transactions (latest 100):
+  db.ref('transactions').orderByChild('createdAt').limitToLast(100)
+
+Read transactions for one user:
+  db.ref('users/UID/transactions').orderByChild('createdAt')
+
+=========================================================
+  5. BODAS  →  /bodas/{bodaId}
+=========================================================
+bodaId = plate with spaces replaced by underscore  e.g. "UBK 745G" → "UBK_745G"
+Created: automatically by the rider app on first assignment
+Updated: on every ride start/end and every rating submission
+
+{
+  bodaId:        "UBK_745G",
+  name:          "Okello David",
+  phone:         "0700123456",
+  plate:         "UBK 745G",
+
+  // Ratings (rolling average, updated per review)
+  rating:        4.8,
+  totalRatings:  24,
+  ratingSum:     115,              // ratingSum / totalRatings = rating
+
+  // Ride stats
+  totalRides:    25,
+
+  // Current status
+  status:        "available",      // "available" | "on_ride" | "offline"
+  currentRideId: null,             // set to requestId while on a ride
+
+  // Last GPS location
+  currentLat:    2.7746,
+  currentLng:    32.2990,
+  lastUpdated:   1720001200000,
+
+  createdAt:     1720000000000,
+
+  // Ride history (one child per completed ride)
+  rideHistory: {
+    "-NxxxxxxxXXX": {
+      requestId:    "-NxxxxxxxXXX",
+      passengerId:  "firebase_uid",
+      passengerName:"Aciro Grace",
+      pickupName:   "Gulu Main Market",
+      dropoffName:  "Pece Stadium",
+      fareUGX:      4000,
+      distanceKm:   2.3,
+      durationSec:  720,
+      rating:       5,
+      payment:      "cash",
+      completedAt:  1720001200000,
+    }
+  }
+}
+
+Read all bodas:
+  db.ref('bodas').once('value')
+
+Read bodas currently on a ride:
+  db.ref('bodas').orderByChild('status').equalTo('on_ride')
+
+Read ride history for one boda:
+  db.ref('bodas/BODA_ID/rideHistory').orderByChild('completedAt')
+
+Read top-rated bodas:
+  db.ref('bodas').orderByChild('rating').limitToLast(10)
+
+=========================================================
+  6. FULL NODE SUMMARY
+=========================================================
+/users/{uid}                          → passenger profiles
+/users/{uid}/transactions/{id}        → per-user transaction mirror
+/activities/{uid}/{activityId}        → per-user activity log
+/rideRequests/{requestId}             → all ride requests (all statuses)
+/transactions/{transactionId}         → global transaction ledger
+/bodas/{bodaId}                       → boda profiles + ride history
+
+=========================================================
+  7. RECOMMENDED SECURITY RULES
+=========================================================
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read":  "$uid === auth.uid",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "activities": {
+      "$uid": {
+        ".read":  "$uid === auth.uid",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "rideRequests": {
+      ".read":  "auth !== null",
+      ".write": "auth !== null"
+    },
+    "transactions": {
+      ".read":  "auth !== null",
+      ".write": "auth !== null"
+    },
+    "bodas": {
+      ".read":  "auth !== null",
+      ".write": "auth !== null"
+    }
+  }
+}
+
+TIP: In production, use Firebase Admin SDK in your backend for admin writes
+so you can tighten passenger-facing rules to read-only on /bodas and /transactions.
+=========================================================
