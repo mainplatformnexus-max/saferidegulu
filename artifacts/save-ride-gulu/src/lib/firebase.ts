@@ -1,7 +1,8 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
 import { getDatabase } from "firebase/database";
 
+// Realtime Database only — admin auth is handled locally (see auth-context.tsx),
+// not via Firebase Auth.
 const firebaseConfig = {
   apiKey: "AIzaSyAir5LupRljH7_CnawojR_TO6gMB55YP8Q",
   authDomain: "lets-bet-ceec7.firebaseapp.com",
@@ -14,6 +15,5 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
 export const db = getDatabase(app);
 export default app;

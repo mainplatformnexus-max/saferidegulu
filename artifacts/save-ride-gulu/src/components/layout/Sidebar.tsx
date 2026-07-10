@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { LayoutDashboard, Users, Bike, Route, LogOut, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/auth-context";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -11,6 +12,7 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const [location] = useLocation();
+  const { signOut } = useAuth();
 
   return (
     <div className="flex flex-col w-64 bg-sidebar text-sidebar-foreground h-screen sticky top-0 border-r border-sidebar-border shadow-xl">
@@ -55,10 +57,13 @@ export function Sidebar() {
           <Settings className="w-5 h-5 text-sidebar-foreground/50" />
           Settings
         </div>
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground cursor-pointer transition-colors text-red-400 hover:text-red-400">
+        <button
+          onClick={() => signOut()}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground cursor-pointer transition-colors text-red-400 hover:text-red-400"
+        >
           <LogOut className="w-5 h-5 text-red-400/50" />
           Log out
-        </div>
+        </button>
       </div>
     </div>
   );

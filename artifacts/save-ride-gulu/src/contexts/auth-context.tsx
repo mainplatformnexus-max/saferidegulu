@@ -1,14 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import {
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
-  onAuthStateChanged,
-  type User,
-} from "firebase/auth";
-import { auth } from "@/lib/firebase";
+
+interface AdminUser {
+  email: string;
+}
 
 interface AuthContextValue {
-  user: User | null;
+  user: AdminUser | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -17,32 +14,41 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const SESSION_KEY = "save-ride-gulu:admin-session";
+const ADMIN_EMAIL = "admin@saveride.com";
+const ADMIN_PASSWORD = "admin@123";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AdminUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLoading(false);
-    });
-    return unsub;
+    const stored = localStorage.getItem(SESSION_KEY);
+    if (stored) {
+      try {
+        setUser(JSON.parse(stored) as AdminUser);
+      } catch {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+    setLoading(false);
   }, []);
 
   const signIn = async (email: string, password: string) => {
     setError(null);
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Sign-in failed";
-      setError(msg.replace("Firebase: ", "").replace(/ \(auth\/.*\)\.?$/, ""));
-      throw e;
+    if (email.trim().toLowerCase() !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
+      setError("Invalid email or password");
+      throw new Error("Invalid credentials");
     }
+    const admin: AdminUser = { email: ADMIN_EMAIL };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(admin));
+    setUser(admin);
   };
 
   const signOut = async () => {
-    await firebaseSignOut(auth);
+    localStorage.removeItem(SESSION_KEY);
+    setUser(null);
   };
 
   return (

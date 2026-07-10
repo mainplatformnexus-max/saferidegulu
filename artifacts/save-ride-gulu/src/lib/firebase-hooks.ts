@@ -167,6 +167,7 @@ function useFbValue<T>(path: string, live = true): { data: T | null; loading: bo
       get(dbRef)
         .then((snap) => { setData(snap.val() as T); setLoading(false); })
         .catch((err) => { setError(err.message); setLoading(false); });
+      return undefined;
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
