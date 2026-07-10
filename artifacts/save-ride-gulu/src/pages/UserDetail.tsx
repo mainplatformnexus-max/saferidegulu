@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Phone, Mail, Wallet as WalletIcon, MoreVertical, Ban, CheckCircle, MapPin, Home, CheckCircle2, XCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatUGX, formatDateTime, formatRelativeTime, requestStatusVariant, initialsOf } from "@/lib/utils";
-import { useUser, useUserActivities, useUserTransactions, useUserRequests, updateUserStatus } from "@/lib/firebase-hooks";
+import { useUser, useUserActivities, useUserTransactions, useUserRequests, updateUserStatus, deriveUserLocation } from "@/lib/firebase-hooks";
 
 const ACTIVITY_ICON: Record<string, string> = {
   registered: "👤", login: "🔑", logout: "🚪",
@@ -43,6 +43,8 @@ export default function UserDetail() {
 
   if (loading) return <div className="space-y-6"><Skeleton className="h-[400px] w-full rounded-2xl" /></div>;
   if (!user) return <div className="p-8 text-center text-muted-foreground">User not found.</div>;
+
+  const location = deriveUserLocation(user, requests);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -94,13 +96,31 @@ export default function UserDetail() {
               <InfoField label="Joined" value={formatDateTime(user.createdAt)} />
               <InfoField label="Last Seen" value={formatRelativeTime(user.lastSeen)} />
               <InfoField
-                label="Live Location"
-                value={user.lastLat != null && user.lastLng != null ? `${user.lastLat.toFixed(4)}, ${user.lastLng.toFixed(4)}` : undefined}
+                label={location?.source === "live" ? "Live Location" : "Last Known Location"}
+                value={location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : undefined}
                 icon={<MapPin className="w-3 h-3" />}
                 mono
               />
             </div>
           </div>
+          {location && (
+            <div className="mt-3 flex items-center gap-2">
+              <a
+                href={`https://www.google.com/maps?q=${location.lat},${location.lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Open in Google Maps
+              </a>
+              <span className="text-[10px] text-muted-foreground">
+                {location.source === "live" ? `Reported ${formatRelativeTime(location.at)}` : `From their last ride request · ${formatRelativeTime(location.at)}`}
+              </span>
+            </div>
+          )}
+          {!location && (
+            <p className="mt-3 text-xs text-muted-foreground">No location reported yet — this appears once they open the app with GPS on or request a ride.</p>
+          )}
 
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mt-6 pt-6 border-t border-border">

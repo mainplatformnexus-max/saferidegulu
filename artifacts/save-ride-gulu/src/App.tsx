@@ -16,6 +16,7 @@ import RequestsList from "@/pages/Requests";
 import RequestDetail from "@/pages/RequestDetail";
 import LiveMap from "@/pages/LiveMap";
 import Wallet from "@/pages/Wallet";
+import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -44,6 +45,7 @@ function Router() {
         <Route path="/requests/:id" component={RequestDetail} />
         <Route path="/map" component={LiveMap} />
         <Route path="/wallet" component={Wallet} />
+        <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>

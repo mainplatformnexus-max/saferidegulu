@@ -9,14 +9,34 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   error: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const SESSION_KEY = "save-ride-gulu:admin-session";
-const ADMIN_EMAIL = "admin@saveride.com";
-const ADMIN_PASSWORD = "admin@123";
+const CREDENTIALS_KEY = "save-ride-gulu:admin-credentials";
+const DEFAULT_EMAIL = "admin@saveride.com";
+const DEFAULT_PASSWORD = "admin@123";
+
+interface StoredCredentials {
+  email: string;
+  password: string;
+}
+
+function loadCredentials(): StoredCredentials {
+  const raw = localStorage.getItem(CREDENTIALS_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as StoredCredentials;
+      if (parsed.email && parsed.password) return parsed;
+    } catch {
+      // fall through to defaults
+    }
+  }
+  return { email: DEFAULT_EMAIL, password: DEFAULT_PASSWORD };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
@@ -37,11 +57,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     setError(null);
-    if (email.trim().toLowerCase() !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
+    const creds = loadCredentials();
+    if (email.trim().toLowerCase() !== creds.email.toLowerCase() || password !== creds.password) {
       setError("Invalid email or password");
       throw new Error("Invalid credentials");
     }
-    const admin: AdminUser = { email: ADMIN_EMAIL };
+    const admin: AdminUser = { email: creds.email };
     localStorage.setItem(SESSION_KEY, JSON.stringify(admin));
     setUser(admin);
   };
@@ -51,8 +72,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    const creds = loadCredentials();
+    if (currentPassword !== creds.password) {
+      throw new Error("Current password is incorrect");
+    }
+    if (newPassword.length < 6) {
+      throw new Error("New password must be at least 6 characters");
+    }
+    const updated: StoredCredentials = { email: creds.email, password: newPassword };
+    localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(updated));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signOut, error }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signOut, changePassword, error }}>
       {children}
     </AuthContext.Provider>
   );

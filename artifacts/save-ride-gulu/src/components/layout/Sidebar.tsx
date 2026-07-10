@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Users, Bike, Route, LogOut, MapPinned, WalletCards } from "lucide-react";
+import { LayoutDashboard, Users, Bike, Route, LogOut, MapPinned, WalletCards, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
 
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/bodas", label: "Riders", icon: Bike },
   { href: "/map", label: "Live Map", icon: MapPinned },
   { href: "/wallet", label: "Wallet", icon: WalletCards },
+  { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
 export function Sidebar() {

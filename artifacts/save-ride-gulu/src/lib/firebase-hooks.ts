@@ -551,3 +551,66 @@ export async function payRider(bodaId: string, bodaName: string, phone: string, 
     createdAt: Date.now(),
   });
 }
+
+// ─── Location fallback ────────────────────────────────────────────────────
+// Customers only get lastLat/lastLng once the mobile app explicitly reports
+// live GPS. Until then, the most reliable real signal we have is the pickup
+// coordinates of their most recent ride request (captured from device GPS
+// at request time). Riders (bodas) work the same way via their most recent
+// assigned/completed request's coordinates. This never fabricates a
+// location — it only surfaces real coordinates that already exist in the
+// database under a different node.
+
+export interface DerivedLocation {
+  lat: number;
+  lng: number;
+  at?: number;
+  source: "live" | "last_ride";
+}
+
+export function deriveUserLocation(user: FbUser | null | undefined, requests: FbRideRequest[]): DerivedLocation | null {
+  if (user?.lastLat != null && user?.lastLng != null) {
+    return { lat: user.lastLat, lng: user.lastLng, at: user.lastLocationAt, source: "live" };
+  }
+  const withCoords = requests
+    .filter((r) => r.passengerId === user?.uid && r.pickupLat != null && r.pickupLng != null)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  if (withCoords[0]) {
+    return { lat: withCoords[0].pickupLat!, lng: withCoords[0].pickupLng!, at: withCoords[0].createdAt, source: "last_ride" };
+  }
+  return null;
+}
+
+export function deriveBodaLocation(boda: FbBoda | null | undefined, requests: FbRideRequest[]): DerivedLocation | null {
+  if (boda?.currentLat != null && boda?.currentLng != null) {
+    return { lat: boda.currentLat, lng: boda.currentLng, at: boda.lastUpdated, source: "live" };
+  }
+  const withCoords = requests
+    .filter((r) => r.bodaId === boda?.bodaId && r.dropoffLat != null && r.dropoffLng != null)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  if (withCoords[0]) {
+    return { lat: withCoords[0].dropoffLat!, lng: withCoords[0].dropoffLng!, at: withCoords[0].completedAt ?? withCoords[0].createdAt, source: "last_ride" };
+  }
+  return null;
+}
+
+// ─── Site settings ──────────────────────────────────────────────────────────
+
+export interface FbSettings {
+  businessName?: string;
+  supportPhone?: string;
+  supportEmail?: string;
+  currency?: string;
+  commissionPercent?: number;
+  mapCenterLat?: number;
+  mapCenterLng?: number;
+}
+
+export function useSettings() {
+  const { data, loading } = useFbValue<FbSettings>("settings");
+  return { settings: data ?? {}, loading };
+}
+
+export async function updateSettings(patch: Partial<FbSettings>) {
+  await update(ref(db, "settings"), patch);
+}

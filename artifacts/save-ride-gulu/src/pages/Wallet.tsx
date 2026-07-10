@@ -39,7 +39,6 @@ export default function Wallet() {
   async function handleWithdraw() {
     const amount = Number(wAmount);
     if (!wPhone || !amount || amount <= 0) return;
-    setWSubmitting(true);
     if (amount > balance) {
       toast({ title: "Insufficient balance", description: `Platform wallet only has ${formatUGX(balance)}.`, variant: "destructive" });
       return;
@@ -68,6 +67,10 @@ export default function Wallet() {
   async function handlePayRider() {
     const amount = Number(pAmount);
     if (!selectedBoda || !pPhone || !amount || amount <= 0) return;
+    if (amount > balance) {
+      toast({ title: "Insufficient balance", description: `Platform wallet only has ${formatUGX(balance)}.`, variant: "destructive" });
+      return;
+    }
     setPSubmitting(true);
     try {
       await payRider(selectedBoda.bodaId, selectedBoda.name, pPhone, amount);

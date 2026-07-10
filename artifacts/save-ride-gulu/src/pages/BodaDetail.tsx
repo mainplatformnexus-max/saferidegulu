@@ -10,12 +10,13 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle, IdCard, Cake, Home, FileBadge } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatUGX, formatDateTime, formatRelativeTime, bodaStatusLabel, initialsOf } from "@/lib/utils";
-import { useBoda, updateBodaStatus, type FbBodaRideHistory } from "@/lib/firebase-hooks";
+import { useBoda, updateBodaStatus, useAllRequests, deriveBodaLocation, type FbBodaRideHistory } from "@/lib/firebase-hooks";
 
 export default function BodaDetail() {
   const { id } = useParams<{ id: string }>();
   const bodaId = id || "";
   const { boda, loading } = useBoda(bodaId);
+  const { requests } = useAllRequests();
   const [toggling, setToggling] = useState(false);
 
   const handleStatusToggle = async () => {
@@ -40,6 +41,7 @@ export default function BodaDetail() {
     : [];
 
   const totalEarnings = rideHistory.reduce((s, r) => s + (r.fareUGX ?? 0), 0);
+  const location = deriveBodaLocation(boda, requests);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -103,10 +105,10 @@ export default function BodaDetail() {
               <InfoField label="Home Address" value={boda.homeAddress} icon={<Home className="w-3 h-3" />} />
               <InfoField label="Vehicle Type" value={boda.vehicleType} icon={<Bike className="w-3 h-3" />} />
               <InfoField label="Vehicle / Plate Number" value={plate} mono />
-              {boda.currentLat != null && boda.currentLng != null && (
+              {location && (
                 <InfoField
-                  label="Live Location"
-                  value={`${boda.currentLat.toFixed(5)}, ${boda.currentLng.toFixed(5)}`}
+                  label={location.source === "live" ? "Live Location" : "Last Known Location"}
+                  value={`${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}
                   icon={<MapPin className="w-3 h-3" />}
                   mono
                 />
@@ -115,6 +117,23 @@ export default function BodaDetail() {
               {boda.createdAt && <InfoField label="Joined" value={formatDateTime(boda.createdAt)} />}
             </div>
           </div>
+          {location ? (
+            <div className="mt-3 flex items-center gap-2">
+              <a
+                href={`https://www.google.com/maps?q=${location.lat},${location.lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Open in Google Maps
+              </a>
+              <span className="text-[10px] text-muted-foreground">
+                {location.source === "live" ? `Reported ${formatRelativeTime(location.at)}` : `From their last assigned ride · ${formatRelativeTime(location.at)}`}
+              </span>
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-muted-foreground">No location reported yet — this appears once the rider app sends GPS or they complete a ride.</p>
+          )}
 
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border">
