@@ -11,8 +11,11 @@ import UsersList from "@/pages/Users";
 import UserDetail from "@/pages/UserDetail";
 import BodasList from "@/pages/Bodas";
 import BodaDetail from "@/pages/BodaDetail";
+import BodaRegister from "@/pages/BodaRegister";
 import RequestsList from "@/pages/Requests";
 import RequestDetail from "@/pages/RequestDetail";
+import LiveMap from "@/pages/LiveMap";
+import Wallet from "@/pages/Wallet";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -34,10 +37,13 @@ function Router() {
         <Route path="/" component={Dashboard} />
         <Route path="/users" component={UsersList} />
         <Route path="/users/:id" component={UserDetail} />
+        <Route path="/bodas/new" component={BodaRegister} />
         <Route path="/bodas" component={BodasList} />
         <Route path="/bodas/:id" component={BodaDetail} />
         <Route path="/requests" component={RequestsList} />
         <Route path="/requests/:id" component={RequestDetail} />
+        <Route path="/map" component={LiveMap} />
+        <Route path="/wallet" component={Wallet} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>

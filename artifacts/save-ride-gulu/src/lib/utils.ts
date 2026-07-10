@@ -48,3 +48,7 @@ export function bodaStatusLabel(status: string) {
   if (status === "on_ride") return "On Ride";
   return "Offline";
 }
+
+export function initialsOf(name?: string | null) {
+  return name?.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase() || "?";
+}

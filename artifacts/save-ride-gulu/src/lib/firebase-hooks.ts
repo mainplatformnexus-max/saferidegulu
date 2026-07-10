@@ -8,6 +8,8 @@
  *   /rideRequests/{requestId}          – all ride requests
  *   /transactions/{transactionId}      – global transaction ledger
  *   /bodas/{bodaId}                    – boda profiles + rideHistory
+ *   /vehicleTypes/{typeId}             – admin-managed vehicle/moto types
+ *   /platformWallet/balance            – platform float balance
  */
 
 import { useEffect, useState } from "react";
@@ -21,6 +23,9 @@ import {
   equalTo,
   startAt,
   update,
+  push,
+  set,
+  runTransaction,
 } from "firebase/database";
 import { db } from "@/lib/firebase";
 
@@ -38,6 +43,11 @@ export interface FbUser {
   totalRides: number;
   totalSpent: number;
   platform: string;
+  homeAddress?: string;
+  lastLat?: number;
+  lastLng?: number;
+  lastLocationAt?: number;
+  online?: boolean;
 }
 
 export interface FbActivity {
@@ -144,6 +154,20 @@ export interface FbBoda {
   lastUpdated?: number;
   createdAt?: number;
   rideHistory?: Record<string, Omit<FbBodaRideHistory, "id">>;
+  nationalId?: string;
+  dateOfBirth?: string;
+  licenseNumber?: string;
+  homeAddress?: string;
+  vehicleType?: string;
+  vehicleNumber?: string;
+  online?: boolean;
+  walletBalance?: number;
+}
+
+export interface FbVehicleType {
+  id: string;
+  name: string;
+  createdAt: number;
 }
 
 // ─── Generic hook ──────────────────────────────────────────────────────────
@@ -375,4 +399,155 @@ export async function updateUserStatus(uid: string, status: "active" | "suspende
 
 export async function updateBodaStatus(bodaId: string, status: "available" | "offline") {
   await update(ref(db, `bodas/${bodaId}`), { status });
+}
+
+// ─── Requests for a given customer ───────────────────────────────────────────
+
+export function useUserRequests(uid: string) {
+  const { requests, loading } = useAllRequests();
+  const userRequests = uid ? requests.filter((r) => r.passengerId === uid) : [];
+  const successful = userRequests.filter((r) => r.status === "completed").length;
+  const cancelled = userRequests.filter((r) => r.status === "cancelled").length;
+  return { requests: userRequests, successful, cancelled, loading };
+}
+
+// ─── Vehicle types (admin-managed) ───────────────────────────────────────────
+
+export function useVehicleTypes() {
+  const { data, loading, error } = useFbValue<Record<string, Omit<FbVehicleType, "id">>>("vehicleTypes");
+  const vehicleTypes: FbVehicleType[] = data
+    ? Object.entries(data)
+        .map(([id, v]) => ({ ...v, id }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  return { vehicleTypes, loading, error };
+}
+
+export async function addVehicleType(name: string) {
+  const newRef = push(ref(db, "vehicleTypes"));
+  await set(newRef, { name, createdAt: Date.now() });
+  return newRef.key;
+}
+
+// ─── Boda registration ────────────────────────────────────────────────────────
+
+export interface NewBodaInput {
+  name: string;
+  phone: string;
+  nationalId: string;
+  dateOfBirth: string;
+  licenseNumber: string;
+  homeAddress: string;
+  vehicleType: string;
+  vehicleNumber: string;
+  currentLat?: number;
+  currentLng?: number;
+}
+
+export async function registerBoda(input: NewBodaInput) {
+  const newRef = push(ref(db, "bodas"));
+  await set(newRef, {
+    name: input.name,
+    phone: input.phone,
+    plate: input.vehicleNumber,
+    nationalId: input.nationalId,
+    dateOfBirth: input.dateOfBirth,
+    licenseNumber: input.licenseNumber,
+    homeAddress: input.homeAddress,
+    vehicleType: input.vehicleType,
+    vehicleNumber: input.vehicleNumber,
+    rating: 0,
+    totalRatings: 0,
+    totalRides: 0,
+    status: "offline",
+    walletBalance: 0,
+    currentLat: input.currentLat ?? null,
+    currentLng: input.currentLng ?? null,
+    createdAt: Date.now(),
+    lastUpdated: Date.now(),
+  });
+  return newRef.key;
+}
+
+// ─── Mark rider as coming (assign + realtime notify customer) ───────────────
+
+export async function markRiderComing(
+  requestId: string,
+  boda: { bodaId: string; name: string; phone: string; plate: string },
+  etaMins?: number
+) {
+  await update(ref(db, `rideRequests/${requestId}`), {
+    status: "boda_found",
+    bodaId: boda.bodaId,
+    assignedDriver: { name: boda.name, phone: boda.phone, plate: boda.plate, uid: null },
+    assignedAt: Date.now(),
+    updatedAt: Date.now(),
+    ...(etaMins ? { etaMins } : {}),
+    riderComing: true,
+  });
+  await update(ref(db, `bodas/${boda.bodaId}`), {
+    status: "on_ride",
+    currentRideId: requestId,
+  });
+}
+
+// ─── Platform wallet ──────────────────────────────────────────────────────────
+
+export function usePlatformWallet() {
+  // /platformWallet/balance is the source of truth. It is undefined only
+  // before the node has ever been initialized (e.g. brand-new project);
+  // in that case treat it as zero rather than trying to reconstruct it from
+  // a truncated transaction feed.
+  const { data, loading } = useFbValue<number>("platformWallet/balance");
+  return { balance: data ?? 0, loading };
+}
+
+class InsufficientFundsError extends Error {
+  constructor() {
+    super("Insufficient platform wallet balance for this transaction.");
+  }
+}
+
+async function debitWalletOrThrow(amount: number) {
+  const result = await runTransaction(ref(db, "platformWallet/balance"), (current) => {
+    const balance = current ?? 0;
+    if (balance < amount) return undefined; // abort the transaction
+    return balance - amount;
+  });
+  if (!result.committed) {
+    throw new InsufficientFundsError();
+  }
+}
+
+export async function withdrawFromWallet(phone: string, amount: number) {
+  // Debit the balance first (atomically, with an insufficient-funds guard);
+  // only append the ledger entry once the debit is confirmed committed, so
+  // the ledger never records a withdrawal that didn't actually clear.
+  await debitWalletOrThrow(amount);
+  const txRef = push(ref(db, "transactions"));
+  await set(txRef, {
+    type: "withdrawal",
+    amount,
+    currency: "UGX",
+    payment: "mobile_money",
+    status: "completed",
+    passengerPhone: phone,
+    createdAt: Date.now(),
+  });
+}
+
+export async function payRider(bodaId: string, bodaName: string, phone: string, amount: number) {
+  await debitWalletOrThrow(amount);
+  const txRef = push(ref(db, "transactions"));
+  await set(txRef, {
+    type: "rider_payout",
+    amount,
+    currency: "UGX",
+    payment: "mobile_money",
+    status: "completed",
+    bodaId,
+    driverName: bodaName,
+    driverPhone: phone,
+    createdAt: Date.now(),
+  });
 }

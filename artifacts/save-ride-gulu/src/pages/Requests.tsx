@@ -13,7 +13,7 @@ const TABS = [
   { key: "all",       label: "All" },
   { key: "pending",   label: "Pending" },
   { key: "active",    label: "Active" },
-  { key: "completed", label: "Done" },
+  { key: "completed", label: "Successful" },
   { key: "cancelled", label: "Cancelled" },
 ] as const;
 
@@ -25,11 +25,11 @@ function filterByTab(requests: ReturnType<typeof useAllRequests>["requests"], ta
 
 const STATUS_BADGE_LABEL: Record<string, string> = {
   pending: "Pending",
-  boda_found: "Boda Found",
+  boda_found: "Rider Coming",
   arriving: "Arriving",
   onride: "On Ride",
   ending: "Ending",
-  completed: "Completed",
+  completed: "Successful",
   cancelled: "Cancelled",
 };
 
@@ -63,17 +63,17 @@ export default function RequestsList() {
 
   return (
     <div className="space-y-6 h-full flex flex-col">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">Ride Requests</h2>
-          <p className="text-muted-foreground mt-1">Live dispatch board — updates in real time.</p>
+          <h2 className="text-2xl font-extrabold tracking-tight text-foreground">Ride Requests</h2>
+          <p className="text-muted-foreground mt-0.5 text-sm">Live dispatch board — updates in real time.</p>
         </div>
         <div className="relative w-72">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search passenger or location…"
-            className="pl-9 bg-white"
+            className="pl-9 glass rounded-xl"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -85,7 +85,7 @@ export default function RequestsList() {
           {TABS.map((t) => (
             <TabsTrigger key={t.key} value={t.key} className="gap-1.5">
               {t.label}
-              <span className="ml-1 bg-slate-200 text-slate-600 rounded-full text-[10px] font-bold px-1.5 py-0.5 leading-none">
+              <span className="ml-1 bg-purple/15 text-primary rounded-full text-[10px] font-bold px-1.5 py-0.5 leading-none">
                 {counts[t.key]}
               </span>
             </TabsTrigger>
@@ -94,13 +94,13 @@ export default function RequestsList() {
 
         {TABS.map((t) => (
           <TabsContent key={t.key} value={t.key} className="flex-1 mt-4 min-h-0">
-            <div className="border rounded-md bg-white overflow-auto shadow-sm h-full">
+            <div className="rounded-2xl glass card-float overflow-auto h-full">
               <Table>
-                <TableHeader className="sticky top-0 z-10 shadow-sm">
+                <TableHeader className="sticky top-0 z-10 bg-white/80 backdrop-blur">
                   <TableRow>
                     <TableHead>Passenger</TableHead>
                     <TableHead>Route</TableHead>
-                    <TableHead>Boda</TableHead>
+                    <TableHead>Rider</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Payment</TableHead>
                     <TableHead className="text-right">Fare</TableHead>
@@ -125,30 +125,32 @@ export default function RequestsList() {
                     </TableRow>
                   ) : (
                     displayed.map((r) => (
-                      <TableRow key={r.id} className="cursor-pointer hover:bg-slate-50">
+                      <TableRow key={r.id} className="cursor-pointer hover:bg-purple/5">
                         <TableCell>
-                          <div className="font-medium text-slate-900 text-sm">{r.passengerName || "—"}</div>
-                          <div className="font-mono text-xs text-muted-foreground">{r.passengerPhone}</div>
+                          <Link href={`/requests/${r.id}`} className="block">
+                            <div className="font-semibold text-foreground text-sm">{r.passengerName || "—"}</div>
+                            <div className="font-mono text-xs text-muted-foreground">{r.passengerPhone}</div>
+                          </Link>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-start gap-1 text-xs max-w-[200px]">
                             <MapPin className="w-3 h-3 text-green-600 shrink-0 mt-0.5" />
                             <div>
-                              <div className="text-slate-800 truncate">{r.pickupName}</div>
-                              <div className="text-slate-400 truncate">→ {r.dropoffName}</div>
+                              <div className="text-foreground truncate">{r.pickupName}</div>
+                              <div className="text-muted-foreground truncate">→ {r.dropoffName}</div>
                             </div>
                           </div>
                         </TableCell>
                         <TableCell className="text-sm">
                           {r.assignedDriver ? (
                             <div>
-                              <div className="font-medium text-slate-800">{r.assignedDriver.name}</div>
-                              <span className="bg-yellow-100 border border-yellow-400 text-yellow-900 font-mono font-bold px-1.5 py-0 rounded text-[10px]">
+                              <div className="font-medium text-foreground">{r.assignedDriver.name}</div>
+                              <span className="bg-yellow/20 border border-yellow/60 text-yellow-800 font-mono font-bold px-1.5 py-0 rounded text-[10px]">
                                 {r.assignedDriver.plate}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-slate-400 italic text-xs">Unassigned</span>
+                            <span className="text-muted-foreground italic text-xs">Unassigned</span>
                           )}
                         </TableCell>
                         <TableCell>
@@ -157,7 +159,7 @@ export default function RequestsList() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-sm capitalize">{r.payment || "—"}</TableCell>
-                        <TableCell className="text-right font-mono font-medium text-sm">{formatUGX(r.fareUGX)}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-sm">{formatUGX(r.fareUGX)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatRelativeTime(r.createdAt)}</TableCell>
                         <TableCell>
                           <Link href={`/requests/${r.id}`} className="text-muted-foreground hover:text-primary">

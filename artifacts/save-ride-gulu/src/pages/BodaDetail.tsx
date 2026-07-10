@@ -7,9 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle } from "lucide-react";
+import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle, IdCard, Cake, Home, FileBadge } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { formatUGX, formatDateTime, formatRelativeTime, bodaStatusLabel } from "@/lib/utils";
+import { formatUGX, formatDateTime, formatRelativeTime, bodaStatusLabel, initialsOf } from "@/lib/utils";
 import { useBoda, updateBodaStatus, type FbBodaRideHistory } from "@/lib/firebase-hooks";
 
 export default function BodaDetail() {
@@ -28,10 +28,9 @@ export default function BodaDetail() {
     }
   };
 
-  if (loading) return <div className="space-y-6"><Skeleton className="h-[400px] w-full" /></div>;
-  if (!boda) return <div className="p-8 text-center text-muted-foreground">Boda not found.</div>;
+  if (loading) return <div className="space-y-6"><Skeleton className="h-[400px] w-full rounded-2xl" /></div>;
+  if (!boda) return <div className="p-8 text-center text-muted-foreground">Rider not found.</div>;
 
-  const initials = boda.name?.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase() || "?";
   const plate = boda.plate || boda.bodaId.replace(/_/g, " ");
 
   const rideHistory: (FbBodaRideHistory & { id: string })[] = boda.rideHistory
@@ -45,13 +44,13 @@ export default function BodaDetail() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-4">
-          <Link href="/bodas" className="p-2 -ml-2 rounded-full hover:bg-slate-100 text-slate-500 transition-colors">
+          <Link href="/bodas" className="p-2 -ml-2 rounded-full hover:bg-purple/10 text-muted-foreground transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </Link>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-3">
-            Boda Profile
+          <h2 className="text-xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+            Rider Profile
             <Badge variant={boda.status === "offline" ? "suspended" : "active"} className="uppercase">
               {bodaStatusLabel(boda.status)}
             </Badge>
@@ -64,38 +63,49 @@ export default function BodaDetail() {
             />
           </h2>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon"><MoreVertical className="w-4 h-4" /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={handleStatusToggle}
-              disabled={toggling}
-              className={boda.status !== "offline" ? "text-red-600" : "text-green-600"}
-            >
-              {boda.status !== "offline"
-                ? <><Ban className="w-4 h-4 mr-2" />Set Offline</>
-                : <><CheckCircle className="w-4 h-4 mr-2" />Set Available</>}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-2">
+          <Link href="/map">
+            <Button variant="outline" className="rounded-xl gap-2"><MapPin className="w-4 h-4" /> View on Map</Button>
+          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" className="rounded-xl"><MoreVertical className="w-4 h-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={handleStatusToggle}
+                disabled={toggling}
+                className={boda.status !== "offline" ? "text-red-600" : "text-green-600"}
+              >
+                {boda.status !== "offline"
+                  ? <><Ban className="w-4 h-4 mr-2" />Set Offline</>
+                  : <><CheckCircle className="w-4 h-4 mr-2" />Set Available</>}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       {/* Profile card */}
-      <Card className="border-slate-200">
-        <CardContent className="pt-6">
+      <Card className="border-card-border card-float overflow-hidden">
+        <div className="h-16 gradient-blue-purple" />
+        <CardContent className="pt-0 pb-6 -mt-8">
           <div className="flex flex-col sm:flex-row items-start gap-6">
-            <Avatar className="w-20 h-20 shrink-0">
-              <AvatarFallback className="text-2xl bg-amber-50 text-amber-700 font-bold">{initials}</AvatarFallback>
+            <Avatar className="w-20 h-20 shrink-0 ring-4 ring-white">
+              <AvatarFallback className="text-2xl gradient-blue-purple text-white font-bold">{initialsOf(boda.name)}</AvatarFallback>
             </Avatar>
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-8">
               <InfoField label="Full Name" value={boda.name} />
               <InfoField label="Phone" value={boda.phone} icon={<Phone className="w-3 h-3" />} mono />
-              <InfoField label="Plate Number" value={plate} icon={<Bike className="w-3 h-3" />} mono />
-              {boda.currentLat && boda.currentLng && (
+              <InfoField label="National ID" value={boda.nationalId} icon={<IdCard className="w-3 h-3" />} mono />
+              <InfoField label="Date of Birth" value={boda.dateOfBirth} icon={<Cake className="w-3 h-3" />} />
+              <InfoField label="Driving/Riding Permit" value={boda.licenseNumber} icon={<FileBadge className="w-3 h-3" />} mono />
+              <InfoField label="Home Address" value={boda.homeAddress} icon={<Home className="w-3 h-3" />} />
+              <InfoField label="Vehicle Type" value={boda.vehicleType} icon={<Bike className="w-3 h-3" />} />
+              <InfoField label="Vehicle / Plate Number" value={plate} mono />
+              {boda.currentLat != null && boda.currentLng != null && (
                 <InfoField
-                  label="Last Location"
+                  label="Live Location"
                   value={`${boda.currentLat.toFixed(5)}, ${boda.currentLng.toFixed(5)}`}
                   icon={<MapPin className="w-3 h-3" />}
                   mono
@@ -107,24 +117,24 @@ export default function BodaDetail() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border">
             <div className="text-center">
-              <p className="text-2xl font-bold text-primary flex items-center justify-center gap-1">
-                <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
+              <p className="text-2xl font-extrabold text-primary flex items-center justify-center gap-1">
+                <Star className="w-5 h-5 text-yellow fill-yellow" />
                 {boda.rating?.toFixed(1) ?? "—"}
               </p>
               <p className="text-xs text-muted-foreground mt-1">Rating</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{boda.totalRatings ?? 0}</p>
+              <p className="text-2xl font-extrabold text-foreground">{boda.totalRatings ?? 0}</p>
               <p className="text-xs text-muted-foreground mt-1">Reviews</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{boda.totalRides ?? 0}</p>
+              <p className="text-2xl font-extrabold text-foreground">{boda.totalRides ?? 0}</p>
               <p className="text-xs text-muted-foreground mt-1">Total Rides</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{formatUGX(totalEarnings)}</p>
+              <p className="text-2xl font-extrabold text-foreground">{formatUGX(totalEarnings)}</p>
               <p className="text-xs text-muted-foreground mt-1">Earnings</p>
             </div>
           </div>
@@ -137,7 +147,7 @@ export default function BodaDetail() {
           <TabsTrigger value="history">Ride History ({rideHistory.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="history" className="mt-4">
-          <Card className="border-slate-200">
+          <Card className="border-card-border card-float">
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
@@ -169,7 +179,7 @@ export default function BodaDetail() {
                         <TableCell className="text-right">
                           {r.rating ? (
                             <span className="flex items-center justify-end gap-1 text-sm">
-                              <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />{r.rating}
+                              <Star className="w-3 h-3 text-yellow fill-yellow" />{r.rating}
                             </span>
                           ) : "—"}
                         </TableCell>
@@ -191,7 +201,7 @@ function InfoField({ label, value, icon, mono }: { label: string; value?: string
   return (
     <div>
       <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">{label}</p>
-      <p className={`text-sm text-slate-800 flex items-center gap-1 ${mono ? "font-mono" : ""}`}>
+      <p className={`text-sm text-foreground flex items-center gap-1 ${mono ? "font-mono" : ""}`}>
         {icon}{value || "—"}
       </p>
     </div>

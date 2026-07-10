@@ -23,30 +23,32 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
+    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-[hsl(262_46%_10%)]">
+      <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-purple/30 blur-3xl" />
+      <div className="absolute -bottom-32 -right-24 w-96 h-96 rounded-full bg-pink/25 blur-3xl" />
+      <div className="absolute top-1/3 right-1/4 w-72 h-72 rounded-full bg-blue/20 blur-3xl" />
+      <div className="absolute bottom-1/4 left-1/4 w-64 h-64 rounded-full bg-yellow/10 blur-3xl" />
+
+      <div className="w-full max-w-sm relative z-10">
         {/* Brand header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 mb-4">
-            <Bike className="w-7 h-7 text-primary" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl gradient-purple-pink mb-4 shadow-xl shadow-purple/40">
+            <Bike className="w-8 h-8 text-white" strokeWidth={2.5} />
           </div>
-          <h1 className="font-['Space_Mono'] text-3xl font-bold text-primary tracking-wider leading-none">
-            SAVE RIDE
+          <h1 className="text-3xl font-extrabold text-white tracking-tight leading-none">
+            Save Ride Gulu
           </h1>
-          <h1 className="font-['Space_Mono'] text-3xl font-bold text-primary tracking-wider leading-none mb-1">
-            GULU
-          </h1>
-          <p className="text-slate-400 text-xs uppercase tracking-widest">Admin Management</p>
+          <p className="text-white/40 text-xs uppercase tracking-widest mt-2">Admin Management</p>
         </div>
 
-        <Card className="bg-slate-900 border-slate-800 shadow-2xl">
+        <Card className="glass-dark border-white/10 shadow-2xl rounded-3xl">
           <CardHeader className="pb-4">
-            <p className="text-slate-300 text-sm text-center">Sign in to your admin account</p>
+            <p className="text-white/70 text-sm text-center">Sign in to your admin account</p>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-slate-300 text-sm">Email</Label>
+                <Label htmlFor="email" className="text-white/70 text-sm">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -54,11 +56,11 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-primary"
+                  className="bg-white/5 border-white/15 text-white placeholder:text-white/30 focus-visible:ring-primary rounded-xl h-11"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="password" className="text-slate-300 text-sm">Password</Label>
+                <Label htmlFor="password" className="text-white/70 text-sm">Password</Label>
                 <Input
                   id="password"
                   type="password"
@@ -66,12 +68,12 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-primary"
+                  className="bg-white/5 border-white/15 text-white placeholder:text-white/30 focus-visible:ring-primary rounded-xl h-11"
                 />
               </div>
 
               {error && (
-                <div className="flex items-start gap-2 p-3 rounded-md bg-red-950/50 border border-red-800 text-red-300 text-sm">
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
                   <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -80,7 +82,7 @@ export default function Login() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-primary hover:bg-primary/90 text-slate-950 font-bold h-11"
+                className="w-full gradient-purple-pink border-0 text-white font-bold h-11 rounded-xl shadow-lg shadow-purple/30 hover:opacity-90 transition-opacity"
               >
                 {loading ? (
                   <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Signing in…</>
@@ -92,7 +94,7 @@ export default function Login() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-slate-600 text-xs mt-6">
+        <p className="text-center text-white/30 text-xs mt-6">
           Save Ride Gulu · Gulu, Uganda
         </p>
       </div>
