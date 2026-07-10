@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Plus, LocateFixed, Loader2, UserPlus, Upload, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useVehicleTypes, addVehicleType, registerBoda, uploadBodaDocument, updateBodaDocument, type BodaDocKey } from "@/lib/firebase-hooks";
+import { useVehicleTypes, addVehicleType, registerBoda, fileToDataUrl, updateBodaDocument, type BodaDocKey } from "@/lib/firebase-hooks";
 import { useToast } from "@/hooks/use-toast";
 
 const DOC_FIELDS: { key: BodaDocKey; label: string; hint: string }[] = [
-  { key: "photo", label: "Rider Photo", hint: "Clear headshot of the rider" },
-  { key: "vehiclePhoto", label: "Moto / Vehicle Photo", hint: "Photo of the vehicle with visible plate" },
-  { key: "nationalIdPhoto", label: "National ID", hint: "Photo or scan of the national ID card" },
+  { key: "photo", label: "Rider Photo", hint: "Clear headshot of the rider — used as their profile photo" },
+  { key: "nationalIdFront", label: "National ID — Front", hint: "Front side of the national ID card" },
+  { key: "nationalIdBack", label: "National ID — Back", hint: "Back side of the national ID card" },
   { key: "permitFront", label: "Riding Permit — Front", hint: "Front side of the riding/driving permit" },
   { key: "permitBack", label: "Riding Permit — Back", hint: "Back side of the riding/driving permit" },
 ];
@@ -59,15 +59,28 @@ export default function BodaRegister() {
     form.licenseNumber && form.homeAddress && form.vehicleType && form.vehicleNumber;
 
   async function handleLocate() {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      toast({ title: "Location not supported", description: "This browser doesn't support geolocation.", variant: "destructive" });
+      return;
+    }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setLocating(false);
+        toast({ title: "Location captured", description: `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}` });
       },
-      () => setLocating(false),
-      { enableHighAccuracy: true, timeout: 8000 }
+      (err) => {
+        setLocating(false);
+        const reason =
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission was denied. Allow location access for this site in your browser settings and try again."
+            : err.code === err.TIMEOUT
+            ? "Getting your location timed out. Check your connection/GPS and try again."
+            : "Could not determine your location.";
+        toast({ title: "Location unavailable", description: reason, variant: "destructive" });
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }
 
@@ -98,17 +111,17 @@ export default function BodaRegister() {
       // best-effort follow-up so a partial upload failure never surfaces as
       // "registration failed" or risks a duplicate rider on retry.
       if (bodaId && Object.keys(docs).length > 0) {
-        const fieldByKey: Record<BodaDocKey, "photoUrl" | "vehiclePhotoUrl" | "nationalIdPhotoUrl" | "permitFrontUrl" | "permitBackUrl"> = {
+        const fieldByKey: Record<BodaDocKey, "photoUrl" | "nationalIdFrontUrl" | "nationalIdBackUrl" | "permitFrontUrl" | "permitBackUrl"> = {
           photo: "photoUrl",
-          vehiclePhoto: "vehiclePhotoUrl",
-          nationalIdPhoto: "nationalIdPhotoUrl",
+          nationalIdFront: "nationalIdFrontUrl",
+          nationalIdBack: "nationalIdBackUrl",
           permitFront: "permitFrontUrl",
           permitBack: "permitBackUrl",
         };
         const results = await Promise.allSettled(
           (Object.entries(docs) as [BodaDocKey, File][]).map(async ([key, file]) => {
-            const url = await uploadBodaDocument(bodaId, key, file);
-            await updateBodaDocument(bodaId, fieldByKey[key], url);
+            const dataUrl = await fileToDataUrl(file);
+            await updateBodaDocument(bodaId, fieldByKey[key], dataUrl);
             return key;
           })
         );

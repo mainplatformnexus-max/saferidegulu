@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle, IdCard, Cake, Home, FileBadge, ImageIcon, FileText } from "lucide-react";
+import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle, IdCard, Cake, Home, FileBadge, ImageIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatUGX, formatDateTime, formatRelativeTime, bodaStatusLabel, initialsOf } from "@/lib/utils";
 import { useBoda, updateBodaStatus, useAllRequests, deriveBodaLocation, type FbBodaRideHistory } from "@/lib/firebase-hooks";
@@ -88,12 +88,10 @@ export default function BodaDetail() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Profile card */}
-          <Card className="border-card-border card-float overflow-hidden">
-            <div className="h-16 gradient-blue-purple" />
-            <CardContent className="pt-0 pb-6 -mt-8">
+      {/* Profile card */}
+      <Card className="border-card-border card-float overflow-hidden">
+        <div className="h-16 gradient-blue-purple" />
+        <CardContent className="pt-0 pb-6 -mt-8">
               <div className="flex flex-col sm:flex-row items-start gap-6">
                 {boda.photoUrl ? (
                   <img
@@ -109,9 +107,25 @@ export default function BodaDetail() {
                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-8">
                   <InfoField label="Full Name" value={boda.name} />
                   <InfoField label="Phone" value={boda.phone} icon={<Phone className="w-3 h-3" />} mono />
-                  <InfoField label="National ID" value={boda.nationalId} icon={<IdCard className="w-3 h-3" />} mono />
+                  <InfoFieldWithDocs
+                    label="National ID"
+                    value={boda.nationalId}
+                    icon={<IdCard className="w-3 h-3" />}
+                    docs={[
+                      { label: "Front", url: boda.nationalIdFrontUrl },
+                      { label: "Back", url: boda.nationalIdBackUrl },
+                    ]}
+                  />
                   <InfoField label="Date of Birth" value={boda.dateOfBirth} icon={<Cake className="w-3 h-3" />} />
-                  <InfoField label="Driving/Riding Permit" value={boda.licenseNumber} icon={<FileBadge className="w-3 h-3" />} mono />
+                  <InfoFieldWithDocs
+                    label="Driving/Riding Permit"
+                    value={boda.licenseNumber}
+                    icon={<FileBadge className="w-3 h-3" />}
+                    docs={[
+                      { label: "Front", url: boda.permitFrontUrl },
+                      { label: "Back", url: boda.permitBackUrl },
+                    ]}
+                  />
                   <InfoField label="Home Address" value={boda.homeAddress} icon={<Home className="w-3 h-3" />} />
                   <InfoField label="Vehicle Type" value={boda.vehicleType} icon={<Bike className="w-3 h-3" />} />
                   <InfoField label="Vehicle / Plate Number" value={plate} mono />

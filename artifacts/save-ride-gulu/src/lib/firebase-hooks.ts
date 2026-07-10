@@ -28,8 +28,7 @@ import {
   remove,
   runTransaction,
 } from "firebase/database";
-import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -165,8 +164,8 @@ export interface FbBoda {
   online?: boolean;
   walletBalance?: number;
   photoUrl?: string;
-  vehiclePhotoUrl?: string;
-  nationalIdPhotoUrl?: string;
+  nationalIdFrontUrl?: string;
+  nationalIdBackUrl?: string;
   permitFrontUrl?: string;
   permitBackUrl?: string;
 }
@@ -454,21 +453,65 @@ export interface NewBodaInput {
   currentLat?: number;
   currentLng?: number;
   photoUrl?: string;
-  vehiclePhotoUrl?: string;
-  nationalIdPhotoUrl?: string;
+  nationalIdFrontUrl?: string;
+  nationalIdBackUrl?: string;
   permitFrontUrl?: string;
   permitBackUrl?: string;
 }
 
-export type BodaDocKey = "photo" | "vehiclePhoto" | "nationalIdPhoto" | "permitFront" | "permitBack";
+export type BodaDocKey = "photo" | "nationalIdFront" | "nationalIdBack" | "permitFront" | "permitBack";
 
-/** Uploads a rider document/photo to Firebase Storage and returns its public download URL. */
-export async function uploadBodaDocument(bodaId: string, docKey: BodaDocKey, file: File): Promise<string> {
-  const ext = file.name.split(".").pop() || "jpg";
-  const path = `bodas/${bodaId}/${docKey}.${ext}`;
-  const fileRef = storageRef(storage, path);
-  await uploadBytes(fileRef, file, { contentType: file.type });
-  return getDownloadURL(fileRef);
+const MAX_DOC_BYTES = 900 * 1024; // keep encoded images well under the RTDB per-node practical limit
+
+/**
+ * Reads an image file and returns it as a compressed base64 data URL, stored
+ * directly in Realtime Database. No external storage service (e.g. Firebase
+ * Storage) is required — this keeps the app fully serverless on the same
+ * database that's already configured.
+ */
+export async function fileToDataUrl(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+
+  if (!file.type.startsWith("image/") || dataUrl.length <= MAX_DOC_BYTES) {
+    return dataUrl;
+  }
+
+  // Downscale/recompress large images with a canvas so they fit comfortably in RTDB.
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Failed to load image for compression"));
+    el.src = dataUrl;
+  });
+
+  let { width, height } = img;
+  let quality = 0.85;
+  let scale = 1;
+  const maxDim = 1600;
+  if (Math.max(width, height) > maxDim) {
+    scale = maxDim / Math.max(width, height);
+  }
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const out = canvas.toDataURL("image/jpeg", quality);
+    if (out.length <= MAX_DOC_BYTES || (scale <= 0.2 && quality <= 0.4)) {
+      return out;
+    }
+    quality = Math.max(0.4, quality - 0.15);
+    scale = Math.max(0.2, scale - 0.15);
+  }
+  return dataUrl;
 }
 
 export async function registerBoda(input: NewBodaInput) {
@@ -491,8 +534,8 @@ export async function registerBoda(input: NewBodaInput) {
     currentLat: input.currentLat ?? null,
     currentLng: input.currentLng ?? null,
     photoUrl: input.photoUrl ?? null,
-    vehiclePhotoUrl: input.vehiclePhotoUrl ?? null,
-    nationalIdPhotoUrl: input.nationalIdPhotoUrl ?? null,
+    nationalIdFrontUrl: input.nationalIdFrontUrl ?? null,
+    nationalIdBackUrl: input.nationalIdBackUrl ?? null,
     permitFrontUrl: input.permitFrontUrl ?? null,
     permitBackUrl: input.permitBackUrl ?? null,
     createdAt: Date.now(),
@@ -501,10 +544,10 @@ export async function registerBoda(input: NewBodaInput) {
   return newRef.key;
 }
 
-/** Updates a boda's document/photo URL field after upload. */
+/** Updates a boda's document/photo data URL field after it's been read into memory. */
 export async function updateBodaDocument(bodaId: string, field: keyof Pick<FbBoda,
-  "photoUrl" | "vehiclePhotoUrl" | "nationalIdPhotoUrl" | "permitFrontUrl" | "permitBackUrl">, url: string) {
-  await update(ref(db, `bodas/${bodaId}`), { [field]: url });
+  "photoUrl" | "nationalIdFrontUrl" | "nationalIdBackUrl" | "permitFrontUrl" | "permitBackUrl">, dataUrl: string) {
+  await update(ref(db, `bodas/${bodaId}`), { [field]: dataUrl });
 }
 
 // ─── Mark rider as coming (assign + realtime notify customer) ───────────────
