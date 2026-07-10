@@ -4,14 +4,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { MapPin, ArrowLeft, Clock, Banknote, User, Bike, CheckCircle2, XCircle, Star, Loader2, Navigation, ExternalLink } from "lucide-react";
-import { formatUGX, formatDateTime, formatRelativeTime, requestStatusVariant } from "@/lib/utils";
-import { useRequest, useBodaForRequest, useAllBodas, markRiderComing } from "@/lib/firebase-hooks";
+import { MapPin, ArrowLeft, Clock, Banknote, User, Bike, CheckCircle2, XCircle, Star, Loader2, Navigation, ExternalLink, Trash2 } from "lucide-react";
+import { formatUGX, formatDateTime, formatRelativeTime, requestStatusVariant, REQUEST_ACTIVE } from "@/lib/utils";
+import { useRequest, useBodaForRequest, useAllBodas, markRiderComing, deleteRequest } from "@/lib/firebase-hooks";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pending",
@@ -33,8 +38,24 @@ export default function RequestDetail() {
   const [assigning, setAssigning] = useState(false);
   const [selectedBodaId, setSelectedBodaId] = useState<string>("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [, navigate] = useLocation();
 
   const availableBodas = bodas.filter((b) => b.status === "available");
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteRequest(requestId);
+      toast({ title: "Request deleted" });
+      navigate("/requests");
+    } catch (e: any) {
+      toast({ title: "Failed to delete request", description: e?.message ?? "Unknown error", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleAssign = async () => {
     const boda = bodas.find((b) => b.bodaId === selectedBodaId);
@@ -82,6 +103,15 @@ export default function RequestDetail() {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {!REQUEST_ACTIVE.has(request.status) && (
+            <Button
+              variant="outline"
+              className="rounded-xl gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="w-4 h-4" /> Delete Request
+            </Button>
+          )}
           {mapUrl && (
             <a href={mapUrl} target="_blank" rel="noreferrer">
               <Button variant="outline" className="rounded-xl gap-2"><ExternalLink className="w-4 h-4" /> Open in Map</Button>
@@ -321,6 +351,27 @@ export default function RequestDetail() {
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the ride request record. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+            >
+              {deleting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Deleting…</> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -4,11 +4,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Plus, LocateFixed, Loader2, UserPlus } from "lucide-react";
+import { ArrowLeft, Plus, LocateFixed, Loader2, UserPlus, Upload, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useVehicleTypes, addVehicleType, registerBoda } from "@/lib/firebase-hooks";
+import { useVehicleTypes, addVehicleType, registerBoda, uploadBodaDocument, updateBodaDocument, type BodaDocKey } from "@/lib/firebase-hooks";
 import { useToast } from "@/hooks/use-toast";
+
+const DOC_FIELDS: { key: BodaDocKey; label: string; hint: string }[] = [
+  { key: "photo", label: "Rider Photo", hint: "Clear headshot of the rider" },
+  { key: "vehiclePhoto", label: "Moto / Vehicle Photo", hint: "Photo of the vehicle with visible plate" },
+  { key: "nationalIdPhoto", label: "National ID", hint: "Photo or scan of the national ID card" },
+  { key: "permitFront", label: "Riding Permit — Front", hint: "Front side of the riding/driving permit" },
+  { key: "permitBack", label: "Riding Permit — Back", hint: "Back side of the riding/driving permit" },
+];
 
 export default function BodaRegister() {
   const [, navigate] = useLocation();
@@ -22,6 +30,22 @@ export default function BodaRegister() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [docs, setDocs] = useState<Partial<Record<BodaDocKey, File>>>({});
+  const [docPreviews, setDocPreviews] = useState<Partial<Record<BodaDocKey, string>>>({});
+
+  function setDoc(key: BodaDocKey, file: File | null) {
+    setDocs((d) => {
+      const next = { ...d };
+      if (file) next[key] = file; else delete next[key];
+      return next;
+    });
+    setDocPreviews((p) => {
+      const next = { ...p };
+      if (p[key]) URL.revokeObjectURL(p[key]!);
+      if (file) next[key] = URL.createObjectURL(file); else delete next[key];
+      return next;
+    });
+  }
 
   const [typeDialogOpen, setTypeDialogOpen] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
@@ -69,6 +93,34 @@ export default function BodaRegister() {
         currentLat: coords?.lat,
         currentLng: coords?.lng,
       });
+
+      // Rider record is created at this point — treat document uploads as a
+      // best-effort follow-up so a partial upload failure never surfaces as
+      // "registration failed" or risks a duplicate rider on retry.
+      if (bodaId && Object.keys(docs).length > 0) {
+        const fieldByKey: Record<BodaDocKey, "photoUrl" | "vehiclePhotoUrl" | "nationalIdPhotoUrl" | "permitFrontUrl" | "permitBackUrl"> = {
+          photo: "photoUrl",
+          vehiclePhoto: "vehiclePhotoUrl",
+          nationalIdPhoto: "nationalIdPhotoUrl",
+          permitFront: "permitFrontUrl",
+          permitBack: "permitBackUrl",
+        };
+        const results = await Promise.allSettled(
+          (Object.entries(docs) as [BodaDocKey, File][]).map(async ([key, file]) => {
+            const url = await uploadBodaDocument(bodaId, key, file);
+            await updateBodaDocument(bodaId, fieldByKey[key], url);
+            return key;
+          })
+        );
+        const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+        if (failed.length > 0) {
+          toast({
+            title: "Rider registered, but some documents failed to upload",
+            description: `${failed.length} of ${results.length} document(s) failed. You can re-upload them from the rider's profile.`,
+            variant: "destructive",
+          });
+        }
+      }
       toast({ title: "Rider registered", description: `${form.name} has been added to the fleet.` });
       navigate(`/bodas/${bodaId}`);
     } catch (e: any) {
@@ -138,6 +190,21 @@ export default function BodaRegister() {
         </CardContent>
       </Card>
 
+      <Card className="border-card-border card-float">
+        <CardHeader><CardTitle className="text-base">Documents & Photos</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {DOC_FIELDS.map((d) => (
+            <DocUploadField
+              key={d.key}
+              label={d.label}
+              hint={d.hint}
+              preview={docPreviews[d.key]}
+              onChange={(file) => setDoc(d.key, file)}
+            />
+          ))}
+        </CardContent>
+      </Card>
+
       <div className="flex justify-end gap-3">
         <Link href="/bodas"><Button variant="outline" className="rounded-xl">Cancel</Button></Link>
         <Button
@@ -175,6 +242,44 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div>
       <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">{label}</Label>
       {children}
+    </div>
+  );
+}
+
+function DocUploadField({
+  label, hint, preview, onChange,
+}: { label: string; hint: string; preview?: string; onChange: (file: File | null) => void }) {
+  const inputId = `doc-${label.replace(/\s+/g, "-").toLowerCase()}`;
+  return (
+    <div>
+      <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">{label}</Label>
+      <input
+        id={inputId}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+      />
+      {preview ? (
+        <div className="relative rounded-xl overflow-hidden border border-border h-32">
+          <img src={preview} alt={label} className="w-full h-full object-cover" />
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="absolute top-1.5 right-1.5 bg-black/60 hover:bg-black/80 text-white rounded-full p-1 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ) : (
+        <label
+          htmlFor={inputId}
+          className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-purple/5 cursor-pointer transition-colors text-center px-2"
+        >
+          <Upload className="w-5 h-5 text-muted-foreground mb-1.5" />
+          <span className="text-xs text-muted-foreground">{hint}</span>
+        </label>
+      )}
     </div>
   );
 }

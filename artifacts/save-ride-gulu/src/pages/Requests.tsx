@@ -5,9 +5,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, ChevronRight, MapPin } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Search, ChevronRight, MapPin, Trash2, Loader2 } from "lucide-react";
 import { formatUGX, formatRelativeTime, requestStatusVariant, REQUEST_ACTIVE } from "@/lib/utils";
-import { useAllRequests } from "@/lib/firebase-hooks";
+import { useAllRequests, deleteRequest } from "@/lib/firebase-hooks";
+import { useToast } from "@/hooks/use-toast";
 
 const TABS = [
   { key: "all",       label: "All" },
@@ -37,6 +43,23 @@ export default function RequestsList() {
   const [tab, setTab] = useState<string>("all");
   const [search, setSearch] = useState("");
   const { requests, loading } = useAllRequests();
+  const { toast } = useToast();
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteRequest(deleteTarget);
+      toast({ title: "Request deleted" });
+      setDeleteTarget(null);
+    } catch (e: any) {
+      toast({ title: "Failed to delete request", description: e?.message ?? "Unknown error", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const tabFiltered = useMemo(() => filterByTab(requests, tab), [requests, tab]);
 
@@ -106,20 +129,21 @@ export default function RequestsList() {
                     <TableHead className="text-right">Fare</TableHead>
                     <TableHead>Time</TableHead>
                     <TableHead />
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     Array.from({ length: 8 }).map((_, i) => (
                       <TableRow key={i}>
-                        {Array.from({ length: 8 }).map((__, j) => (
+                        {Array.from({ length: 9 }).map((__, j) => (
                           <TableCell key={j}><Skeleton className="h-4 w-full" /></TableCell>
                         ))}
                       </TableRow>
                     ))
                   ) : displayed.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                      <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
                         {search ? "No requests match your search." : `No ${t.label.toLowerCase()} requests.`}
                       </TableCell>
                     </TableRow>
@@ -162,6 +186,19 @@ export default function RequestsList() {
                         <TableCell className="text-right font-mono font-semibold text-sm">{formatUGX(r.fareUGX)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatRelativeTime(r.createdAt)}</TableCell>
                         <TableCell>
+                          {!REQUEST_ACTIVE.has(r.status) && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-red-600 hover:bg-red-50 h-8 w-8"
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDeleteTarget(r.id); }}
+                              title="Delete request"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <Link href={`/requests/${r.id}`} className="text-muted-foreground hover:text-primary">
                             <ChevronRight className="w-4 h-4" />
                           </Link>
@@ -175,6 +212,27 @@ export default function RequestsList() {
           </TabsContent>
         ))}
       </Tabs>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the ride request record. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+            >
+              {deleting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Deleting…</> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -25,9 +25,11 @@ import {
   update,
   push,
   set,
+  remove,
   runTransaction,
 } from "firebase/database";
-import { db } from "@/lib/firebase";
+import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { db, storage } from "@/lib/firebase";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -162,6 +164,11 @@ export interface FbBoda {
   vehicleNumber?: string;
   online?: boolean;
   walletBalance?: number;
+  photoUrl?: string;
+  vehiclePhotoUrl?: string;
+  nationalIdPhotoUrl?: string;
+  permitFrontUrl?: string;
+  permitBackUrl?: string;
 }
 
 export interface FbVehicleType {
@@ -268,6 +275,10 @@ export function useAllRequests() {
         .sort((a, b) => b.createdAt - a.createdAt)
     : [];
   return { requests, loading, error };
+}
+
+export async function deleteRequest(requestId: string) {
+  await remove(ref(db, `rideRequests/${requestId}`));
 }
 
 export function useRequest(requestId: string) {
@@ -442,6 +453,22 @@ export interface NewBodaInput {
   vehicleNumber: string;
   currentLat?: number;
   currentLng?: number;
+  photoUrl?: string;
+  vehiclePhotoUrl?: string;
+  nationalIdPhotoUrl?: string;
+  permitFrontUrl?: string;
+  permitBackUrl?: string;
+}
+
+export type BodaDocKey = "photo" | "vehiclePhoto" | "nationalIdPhoto" | "permitFront" | "permitBack";
+
+/** Uploads a rider document/photo to Firebase Storage and returns its public download URL. */
+export async function uploadBodaDocument(bodaId: string, docKey: BodaDocKey, file: File): Promise<string> {
+  const ext = file.name.split(".").pop() || "jpg";
+  const path = `bodas/${bodaId}/${docKey}.${ext}`;
+  const fileRef = storageRef(storage, path);
+  await uploadBytes(fileRef, file, { contentType: file.type });
+  return getDownloadURL(fileRef);
 }
 
 export async function registerBoda(input: NewBodaInput) {
@@ -463,10 +490,21 @@ export async function registerBoda(input: NewBodaInput) {
     walletBalance: 0,
     currentLat: input.currentLat ?? null,
     currentLng: input.currentLng ?? null,
+    photoUrl: input.photoUrl ?? null,
+    vehiclePhotoUrl: input.vehiclePhotoUrl ?? null,
+    nationalIdPhotoUrl: input.nationalIdPhotoUrl ?? null,
+    permitFrontUrl: input.permitFrontUrl ?? null,
+    permitBackUrl: input.permitBackUrl ?? null,
     createdAt: Date.now(),
     lastUpdated: Date.now(),
   });
   return newRef.key;
+}
+
+/** Updates a boda's document/photo URL field after upload. */
+export async function updateBodaDocument(bodaId: string, field: keyof Pick<FbBoda,
+  "photoUrl" | "vehiclePhotoUrl" | "nationalIdPhotoUrl" | "permitFrontUrl" | "permitBackUrl">, url: string) {
+  await update(ref(db, `bodas/${bodaId}`), { [field]: url });
 }
 
 // ─── Mark rider as coming (assign + realtime notify customer) ───────────────
