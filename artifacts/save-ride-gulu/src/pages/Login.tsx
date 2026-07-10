@@ -25,7 +25,7 @@ export default function Login() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-[hsl(262_46%_10%)]">
       <div
-        className="absolute inset-0 bg-cover bg-center"
+        className="absolute inset-0 bg-contain bg-center bg-no-repeat"
         style={{ backgroundImage: "url(/assets/login-bg.jpeg)" }}
       />
       <div className="absolute inset-0 bg-[hsl(262_46%_10%)]/70" />
