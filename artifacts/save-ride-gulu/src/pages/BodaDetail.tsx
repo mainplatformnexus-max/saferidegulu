@@ -1,4 +1,4 @@
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -7,10 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle, IdCard, Cake, Home, FileBadge, ImageIcon } from "lucide-react";
+import { ArrowLeft, Phone, Star, MapPin, Bike, MoreVertical, Ban, CheckCircle, IdCard, Cake, Home, FileBadge, ImageIcon, Trash2, Loader2, FileText } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatUGX, formatDateTime, formatRelativeTime, bodaStatusLabel, initialsOf } from "@/lib/utils";
-import { useBoda, updateBodaStatus, useAllRequests, deriveBodaLocation, type FbBodaRideHistory } from "@/lib/firebase-hooks";
+import { useBoda, updateBodaStatus, useAllRequests, deriveBodaLocation, deleteBoda, type FbBodaRideHistory } from "@/lib/firebase-hooks";
+import { useToast } from "@/hooks/use-toast";
 
 export default function BodaDetail() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +23,10 @@ export default function BodaDetail() {
   const { boda, loading } = useBoda(bodaId);
   const { requests } = useAllRequests();
   const [toggling, setToggling] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const handleStatusToggle = async () => {
     if (!boda) return;
@@ -26,6 +35,18 @@ export default function BodaDetail() {
       await updateBodaStatus(bodaId, boda.status === "offline" ? "available" : "offline");
     } finally {
       setToggling(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteBoda(bodaId);
+      toast({ title: "Rider deleted", description: `${boda?.name || "Rider"} has been removed.` });
+      navigate("/bodas");
+    } catch (e: any) {
+      toast({ title: "Failed to delete rider", description: e?.message ?? "Unknown error", variant: "destructive" });
+      setDeleting(false);
     }
   };
 
@@ -83,11 +104,16 @@ export default function BodaDetail() {
                   ? <><Ban className="w-4 h-4 mr-2" />Set Offline</>
                   : <><CheckCircle className="w-4 h-4 mr-2" />Set Available</>}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-red-600">
+                <Trash2 className="w-4 h-4 mr-2" />Delete Rider
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="lg:col-span-2 space-y-6">
       {/* Profile card */}
       <Card className="border-card-border card-float overflow-hidden">
         <div className="h-16 gradient-blue-purple" />
@@ -104,28 +130,12 @@ export default function BodaDetail() {
                     <AvatarFallback className="text-2xl gradient-blue-purple text-white font-bold">{initialsOf(boda.name)}</AvatarFallback>
                   </Avatar>
                 )}
-                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-8">
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 pt-8">
                   <InfoField label="Full Name" value={boda.name} />
                   <InfoField label="Phone" value={boda.phone} icon={<Phone className="w-3 h-3" />} mono />
-                  <InfoFieldWithDocs
-                    label="National ID"
-                    value={boda.nationalId}
-                    icon={<IdCard className="w-3 h-3" />}
-                    docs={[
-                      { label: "Front", url: boda.nationalIdFrontUrl },
-                      { label: "Back", url: boda.nationalIdBackUrl },
-                    ]}
-                  />
+                  <InfoField label="National ID" value={boda.nationalId} icon={<IdCard className="w-3 h-3" />} mono />
                   <InfoField label="Date of Birth" value={boda.dateOfBirth} icon={<Cake className="w-3 h-3" />} />
-                  <InfoFieldWithDocs
-                    label="Driving/Riding Permit"
-                    value={boda.licenseNumber}
-                    icon={<FileBadge className="w-3 h-3" />}
-                    docs={[
-                      { label: "Front", url: boda.permitFrontUrl },
-                      { label: "Back", url: boda.permitBackUrl },
-                    ]}
-                  />
+                  <InfoField label="Driving/Riding Permit" value={boda.licenseNumber} icon={<FileBadge className="w-3 h-3" />} mono />
                   <InfoField label="Home Address" value={boda.homeAddress} icon={<Home className="w-3 h-3" />} />
                   <InfoField label="Vehicle Type" value={boda.vehicleType} icon={<Bike className="w-3 h-3" />} />
                   <InfoField label="Vehicle / Plate Number" value={plate} mono />
@@ -236,6 +246,54 @@ export default function BodaDetail() {
               </Card>
             </TabsContent>
           </Tabs>
+      </div>
+
+      {/* Documents */}
+      <Card className="border-card-border card-float">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="w-4 h-4" /> Documents & Photos
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <DocPair
+            label="National ID"
+            docs={[
+              { label: "Front", url: boda.nationalIdFrontUrl },
+              { label: "Back", url: boda.nationalIdBackUrl },
+            ]}
+          />
+          <DocPair
+            label="Riding Permit"
+            docs={[
+              { label: "Front", url: boda.permitFrontUrl },
+              { label: "Back", url: boda.permitBackUrl },
+            ]}
+          />
+        </CardContent>
+      </Card>
+      </div>
+
+      <AlertDialog open={deleteOpen} onOpenChange={(open) => !deleting && setDeleteOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this rider?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes {boda.name}'s profile, documents and ride history. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+            >
+              {deleting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Deleting…</> : "Delete Rider"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -251,38 +309,34 @@ function InfoField({ label, value, icon, mono }: { label: string; value?: string
   );
 }
 
-function InfoFieldWithDocs({
-  label,
-  value,
-  icon,
-  mono,
-  docs,
-}: {
-  label: string;
-  value?: string | null;
-  icon?: React.ReactNode;
-  mono?: boolean;
-  docs: { label: string; url?: string | null }[];
-}) {
+/** Shows a labeled pair of document images (front/back) at a real ID-card aspect ratio, side by side. */
+function DocPair({ label, docs }: { label: string; docs: { label: string; url?: string | null }[] }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">{label}</p>
-      <p className={`text-sm text-foreground flex items-center gap-1 ${mono ? "font-mono" : ""}`}>
-        {icon}{value || "—"}
-      </p>
-      <div className="flex gap-2 mt-1.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">{label}</p>
+      <div className="grid grid-cols-2 gap-3">
         {docs.map((doc) => (
-          <div key={doc.label} className="flex flex-col items-center gap-0.5">
+          <div key={doc.label}>
             {doc.url ? (
-              <a href={doc.url} target="_blank" rel="noreferrer" className="block rounded-md overflow-hidden border border-border w-14 h-10 group">
-                <img src={doc.url} alt={`${label} ${doc.label}`} className="w-full h-full object-cover group-hover:opacity-90 transition-opacity" />
+              <a
+                href={doc.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block rounded-xl overflow-hidden border border-border aspect-[1.586/1] group bg-muted"
+              >
+                <img
+                  src={doc.url}
+                  alt={`${label} ${doc.label}`}
+                  className="w-full h-full object-cover group-hover:opacity-90 transition-opacity"
+                />
               </a>
             ) : (
-              <div className="flex items-center justify-center w-14 h-10 rounded-md border border-dashed border-border text-muted-foreground">
-                <ImageIcon className="w-3.5 h-3.5" />
+              <div className="flex flex-col items-center justify-center aspect-[1.586/1] rounded-xl border-2 border-dashed border-border text-muted-foreground">
+                <ImageIcon className="w-5 h-5 mb-1" />
+                <span className="text-[10px]">Not uploaded</span>
               </div>
             )}
-            <span className="text-[9px] text-muted-foreground">{doc.label}</span>
+            <p className="text-[10px] text-center text-muted-foreground mt-1">{doc.label}</p>
           </div>
         ))}
       </div>

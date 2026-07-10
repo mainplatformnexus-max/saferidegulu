@@ -411,6 +411,33 @@ export async function updateBodaStatus(bodaId: string, status: "available" | "of
   await update(ref(db, `bodas/${bodaId}`), { status });
 }
 
+// ─── Admin deletions ──────────────────────────────────────────────────────────
+
+/** Permanently deletes a rider/boda profile (including embedded documents and ride history). */
+export async function deleteBoda(bodaId: string) {
+  await remove(ref(db, `bodas/${bodaId}`));
+}
+
+/** Permanently deletes a customer profile, including their nested transactions. */
+export async function deleteUser(uid: string) {
+  await remove(ref(db, `users/${uid}`));
+}
+
+/** Deletes one entry from the global transaction ledger. */
+export async function deleteTransaction(transactionId: string) {
+  await remove(ref(db, `transactions/${transactionId}`));
+}
+
+/** Deletes one entry from a customer's own transaction history. */
+export async function deleteUserTransaction(uid: string, transactionId: string) {
+  await remove(ref(db, `users/${uid}/transactions/${transactionId}`));
+}
+
+/** Deletes one activity log entry for a given user. */
+export async function deleteActivity(userId: string, activityId: string) {
+  await remove(ref(db, `activities/${userId}/${activityId}`));
+}
+
 // ─── Requests for a given customer ───────────────────────────────────────────
 
 export function useUserRequests(uid: string) {
